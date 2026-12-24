@@ -17,6 +17,7 @@ const config: ExpoConfig = {
   android: {
     package: 'com.suitedpoker.app',
   },
+  plugins: ['expo-sqlite'],
 };
 
 export default config;

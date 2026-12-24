@@ -19,6 +19,7 @@
       "@theme/*": ["src/theme/*"],
       "@ai/*": ["src/ai/*"],
       "@storage/*": ["src/storage/*"],
+      "@services/*": ["src/services/*"],
       "@stores/*": ["src/stores/*"],
       "@economy/*": ["src/economy/*"],
       "@components/*": ["src/components/*"],

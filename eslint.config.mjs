@@ -3,12 +3,19 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['node_modules/**', 'dist/**', 'build/**', '.expo/**', 'video-template/**'],
+    ignores: [
+      'node_modules/**',
+      'dist/**',
+      'build/**',
+      '.expo/**',
+      'video-template/**',
+      'src/test/mocks/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['src/engine/**/*.ts'],
+    files: ['src/engine/**/*.ts', 'src/ai/**/*.ts', 'src/economy/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -29,7 +36,7 @@ export default tseslint.config(
                 'react-native-mmkv',
               ],
               message:
-                'src/engine must remain pure TypeScript with zero UI, React Native, Expo, or storage dependencies.',
+                'src/engine, src/ai, and src/economy must remain pure TypeScript with zero UI, React Native, Expo, or storage dependencies.',
             },
           ],
         },

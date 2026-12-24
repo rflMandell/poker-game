@@ -28,3 +28,13 @@ export {
   type ThemeContextValue,
   type ThemeProviderProps,
 } from './ThemeProvider';
+export {
+  computeTableLayout,
+  type CardSize,
+  type LayoutMaxSeats,
+  type OpponentSeatPosition,
+  type TableLayoutInput,
+  type TableLayoutInsets,
+  type TableLayoutMetrics,
+  type ViewportClass,
+} from './responsiveLayout';

@@ -61,7 +61,25 @@ export function buildPots(seats: readonly SeatState[]): {
 
     prevLevel = level;
 
-    if (sliceAmount <= 0 || eligibleSeatIndices.length === 0) {
+    if (sliceAmount <= 0) {
+      continue;
+    }
+
+    if (eligibleSeatIndices.length === 0) {
+      // Dead money committed by folded player(s) above all remaining contenders
+      // belongs to the highest contested pot (or lone surviving seat if uncontested).
+      const lastLiveSlice = rawSlices[rawSlices.length - 1];
+      if (lastLiveSlice) {
+        lastLiveSlice.amount += sliceAmount;
+      } else if (uncalledRefunds.size === 1) {
+        const onlySurvivingSeat = uncalledRefunds.keys().next().value;
+        if (onlySurvivingSeat !== undefined) {
+          uncalledRefunds.set(
+            onlySurvivingSeat,
+            (uncalledRefunds.get(onlySurvivingSeat) ?? 0) + sliceAmount,
+          );
+        }
+      }
       continue;
     }
 

@@ -166,6 +166,27 @@ describe('buildPots', () => {
     expect(pots).toEqual([]);
     expect(uncalledRefunds.size).toBe(0);
   });
+
+  it('merges folded dead money above all surviving all-in contenders into the highest live pot', () => {
+    const seats = [
+      makeSeat(0, 25, { allIn: true }),
+      makeSeat(1, 25, { allIn: true }),
+      makeSeat(2, 150, { folded: true }),
+    ];
+    const { pots, uncalledRefunds } = buildPots(seats);
+
+    expect(pots).toEqual([
+      {
+        id: 'pot_0',
+        label: 'Main Pot',
+        amount: 200,
+        eligibleSeatIndices: [0, 1],
+      },
+    ]);
+    expect(uncalledRefunds.size).toBe(0);
+    const totalPots = pots.reduce((acc, p) => acc + p.amount, 0);
+    expect(totalPots + sumMap(uncalledRefunds)).toBe(sumCommitted(seats));
+  });
 });
 
 describe('resolvePotPayouts', () => {
