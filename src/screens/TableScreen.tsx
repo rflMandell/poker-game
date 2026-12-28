@@ -280,6 +280,7 @@ export function TableScreen({ testID = 'table-screen' }: TableScreenProps) {
           styles.root,
           {
             backgroundColor: theme.bgPrimary,
+            paddingTop: insets.top,
             paddingLeft: insets.left,
             paddingRight: insets.right,
           },
@@ -584,7 +585,7 @@ export function TableScreen({ testID = 'table-screen' }: TableScreenProps) {
           },
         ]}
       >
-        <View style={styles.landscapeTableCol}>
+        <View style={[styles.landscapeTableCol, { paddingTop: insets.top }]}>
           <TopHud
             level={levelProgress.level}
             levelProgressRatio={levelProgress.progressRatio}
@@ -673,6 +674,7 @@ export function TableScreen({ testID = 'table-screen' }: TableScreenProps) {
         styles.root,
         {
           backgroundColor: theme.bgPrimary,
+          paddingTop: insets.top,
           paddingLeft: insets.left,
           paddingRight: insets.right,
         },
