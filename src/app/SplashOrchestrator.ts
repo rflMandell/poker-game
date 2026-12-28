@@ -34,6 +34,15 @@ export async function bootstrapApp(): Promise<BootstrapResult> {
   usePlayerStore.getState().bootstrap(storage);
   useTableStore.getState().checkResumableSnapshot();
 
+  if (settings.cloudSyncEnabled) {
+    void usePlayerStore
+      .getState()
+      .runCloudSync()
+      .catch(() => {
+        // Silent offline-first fallback when cloud sync cannot run on boot.
+      });
+  }
+
   try {
     const reduceMotion = await AccessibilityInfo.isReduceMotionEnabled();
     useUiStore.getState().setSystemReduceMotion(reduceMotion);

@@ -26,6 +26,12 @@ export {
 export { createProfileRepository, type ProfileRepository } from './repositories/profileRepo';
 export { createLedgerRepository, type LedgerRepository } from './repositories/ledgerRepo';
 export { createSessionRepository, type SessionRepository } from './repositories/sessionRepo';
+export { createSeasonRepository, type SeasonRepository } from './repositories/seasonRepo';
+export { createMissionsRepository, type MissionsRepository } from './repositories/missionsRepo';
+export {
+  createAchievementsRepository,
+  type AchievementsRepository,
+} from './repositories/achievementsRepo';
 export {
   computeIntegrityHash,
   createSnapshotRepository,
@@ -33,11 +39,13 @@ export {
 } from './repositories/snapshotRepo';
 
 export type {
+  AchievementRecord,
   AiDifficulty,
   ApplyWalletTxInput,
   BotPersonaSnapshot,
   BotSpeedSetting,
   CloudProvider,
+  CloudSyncMetadataPatch,
   CompleteSessionPatch,
   CosmeticCategory,
   CosmeticInventoryRecord,
@@ -45,10 +53,12 @@ export type {
   CreateSessionInput,
   GameSessionRecord,
   HandHistorySummaryRecord,
+  MissionRecord,
   PlayerProfileRecord,
   RecordHandStatsDelta,
   RoomId,
   SavedMatchSnapshot,
+  SeasonProgressRecord,
   SessionStatus,
   UnlockCosmeticInput,
   UpdateSessionPatch,

@@ -41,10 +41,14 @@ export function OutOfChipsModal({ testID = 'out-of-chips-modal' }: OutOfChipsMod
   const lastFreeRefillAt = usePlayerStore((s) => s.lastFreeRefillAt);
   const rewardedAdsCount = usePlayerStore((s) => s.rewardedAdsCount);
   const rewardedAdsDateKey = usePlayerStore((s) => s.rewardedAdsDateKey);
+  usePlayerStore((s) => s.lastWheelSpinAt);
+  usePlayerStore((s) => s.wheelBonusSpinsUsed);
+  usePlayerStore((s) => s.wheelBonusSpinDateKey);
   const claimDailyBonus = usePlayerStore((s) => s.claimDailyBonus);
   const claimFreeReload = usePlayerStore((s) => s.claimFreeReload);
   const claimRewardedAd = usePlayerStore((s) => s.claimRewardedAd);
   const claimEmergencyBailout = usePlayerStore((s) => s.claimEmergencyBailout);
+  const hasClaimableWheelSpin = usePlayerStore((s) => s.hasClaimableWheelSpin);
 
   const tableState = useTableStore((s) => s.tableState);
 
@@ -65,6 +69,7 @@ export function OutOfChipsModal({ testID = 'out-of-chips-modal' }: OutOfChipsMod
 
   const bankroll = profile?.chipBalance ?? 0;
   const level = profile?.level ?? 0;
+  const membershipActive = Boolean(profile?.membershipActive);
   const activeTableChips = useMemo(() => {
     const heroSeat = tableState?.seats.find((s) => s.seatIndex === 0);
     return heroSeat?.stack ?? 0;
@@ -79,6 +84,8 @@ export function OutOfChipsModal({ testID = 'out-of-chips-modal' }: OutOfChipsMod
     () => getFreeReloadStatus(lastFreeRefillAt, now),
     [lastFreeRefillAt, now],
   );
+
+  const wheelSpinAvailable = hasClaimableWheelSpin(now);
 
   const adStatus = useMemo(
     () => getRewardedAdStatus(rewardedAdsCount, rewardedAdsDateKey, level, now),
@@ -110,13 +117,22 @@ export function OutOfChipsModal({ testID = 'out-of-chips-modal' }: OutOfChipsMod
     );
   };
 
+  const handleOpenWheel = () => {
+    closeModal();
+    navigate('wheel');
+  };
+
   const handleWatchAd = async () => {
     if (adBusy) return;
     setAdBusy(true);
     try {
       const res = await claimRewardedAd(Date.now());
       if (res.claimed) {
-        setStatusMessage(`Added +${formatChips(res.amount)} chips.`);
+        setStatusMessage(
+          membershipActive
+            ? `Added +${formatChips(res.amount)} chips (Suited Plus).`
+            : `Added +${formatChips(res.amount)} chips.`,
+        );
       } else if (res.reason === 'unavailable') {
         setStatusMessage('Rewarded video is unavailable offline. Try Free Reload.');
       } else if (res.reason === 'daily_limit') {
@@ -220,8 +236,36 @@ export function OutOfChipsModal({ testID = 'out-of-chips-modal' }: OutOfChipsMod
             </Text>
           </PressableScale>
 
+          {wheelSpinAvailable ? (
+            <PressableScale
+              testID="ooc-daily-wheel"
+              accessibilityRole="button"
+              accessibilityLabel="Spin free Daily Wheel"
+              onPress={handleOpenWheel}
+              reducedMotion={reducedMotion}
+              style={[
+                styles.actionBtn,
+                {
+                  backgroundColor: theme.bgElevated,
+                  borderColor: theme.accentPrimary,
+                  borderWidth: 1,
+                },
+              ]}
+            >
+              <Text style={[styles.actionBtnText, { color: theme.accentPrimary }]}>
+                Daily Wheel (Free Spin)
+              </Text>
+            </PressableScale>
+          ) : null}
+
           <PressableScale
             testID="ooc-watch-ad"
+            accessibilityRole="button"
+            accessibilityLabel={
+              membershipActive
+                ? `Instant Claim ${adStatus.rewardAmount} chips with Suited Plus`
+                : `Watch Ad for ${adStatus.rewardAmount} chips`
+            }
             disabled={!adStatus.canClaim || adBusy}
             onPress={() => {
               void handleWatchAd();
@@ -230,15 +274,32 @@ export function OutOfChipsModal({ testID = 'out-of-chips-modal' }: OutOfChipsMod
             style={[
               styles.actionBtn,
               {
-                backgroundColor: theme.bgPrimary,
-                borderColor: theme.borderSubtle,
+                backgroundColor:
+                  membershipActive && adStatus.canClaim ? theme.accentPrimary : theme.bgPrimary,
+                borderColor:
+                  membershipActive && adStatus.canClaim ? theme.accentPrimary : theme.borderSubtle,
                 borderWidth: 1,
                 opacity: adStatus.canClaim && !adBusy ? 1 : 0.65,
               },
             ]}
           >
-            <Text style={[styles.actionBtnText, { color: theme.textPrimary }]}>
-              {adBusy ? 'Loading Video...' : `Watch Ad (+${formatChips(adStatus.rewardAmount)})`}
+            <Text
+              style={[
+                styles.actionBtnText,
+                {
+                  color: membershipActive && adStatus.canClaim ? theme.bgPrimary : theme.textPrimary,
+                },
+              ]}
+            >
+              {adBusy
+                ? membershipActive
+                  ? 'Claiming...'
+                  : 'Loading Video...'
+                : !adStatus.canClaim
+                  ? 'Daily limit reached'
+                  : membershipActive
+                    ? 'Instant Claim (Suited Plus)'
+                    : `Watch Ad (+${formatChips(adStatus.rewardAmount)})`}
             </Text>
           </PressableScale>
 

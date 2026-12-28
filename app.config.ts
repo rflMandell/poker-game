@@ -3,7 +3,7 @@ import type { ExpoConfig } from 'expo/config';
 const config: ExpoConfig = {
   name: 'Suited Poker',
   slug: 'suited-poker',
-  version: '0.1.0',
+  version: '1.0.0',
   orientation: 'default',
   userInterfaceStyle: 'dark',
   newArchEnabled: true,
@@ -12,6 +12,25 @@ const config: ExpoConfig = {
     bundleIdentifier: 'com.suitedpoker.app',
     infoPlist: {
       CADisableMinimumFrameDurationOnPhone: true,
+    },
+    entitlements: {
+      'com.apple.developer.game-center': true,
+      'com.apple.developer.ubiquity-kvstore-identifier': '$(TeamIdentifierPrefix)com.suitedpoker.app',
+    },
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyTrackingDomains: [],
+      NSPrivacyCollectedDataTypes: [],
+      NSPrivacyAccessedAPITypes: [
+        {
+          NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults',
+          NSPrivacyAccessedAPITypeReasons: ['CA92.1'],
+        },
+        {
+          NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp',
+          NSPrivacyAccessedAPITypeReasons: ['C617.1'],
+        },
+      ],
     },
   },
   android: {

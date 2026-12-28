@@ -212,6 +212,8 @@ describe('useSettingsStore', () => {
       defaultTableSize: 4,
       straddleEnabled: true,
       runItTwiceEnabled: true,
+      privacyDiagnosticsOptIn: true,
+      cloudSyncEnabled: false,
       activeThemeId: 'black',
       equippedFaceId: 'bold_index',
       equippedBackId: 'geometric_grid',

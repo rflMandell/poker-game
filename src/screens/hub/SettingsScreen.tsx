@@ -173,12 +173,19 @@ export function SettingsScreen({ onBack, testID }: SettingsScreenProps) {
 
   const profile = usePlayerStore((s) => s.profile);
   const setUsername = usePlayerStore((s) => s.setUsername);
+  const syncStatus = usePlayerStore((s) => s.syncStatus);
+  const syncError = usePlayerStore((s) => s.syncError);
+  const linkCloudSync = usePlayerStore((s) => s.linkCloudSync);
+  const runCloudSync = usePlayerStore((s) => s.runCloudSync);
+  const unlinkCloudSync = usePlayerStore((s) => s.unlinkCloudSync);
+  const restoreMembership = usePlayerStore((s) => s.restoreMembership);
 
   const soundEnabled = useSettingsStore((s) => s.soundEnabled);
   const hapticsEnabled = useSettingsStore((s) => s.hapticsEnabled);
   const fourColorDeck = useSettingsStore((s) => s.fourColorDeck);
   const autoMuckEnabled = useSettingsStore((s) => s.autoMuckEnabled);
   const showHandStrengthBadge = useSettingsStore((s) => s.showHandStrengthBadge);
+  const privacyDiagnosticsOptIn = useSettingsStore((s) => s.privacyDiagnosticsOptIn);
   const reducedMotionMode = useSettingsStore((s) => s.reducedMotionMode);
   const botSpeed = useSettingsStore((s) => s.botSpeed);
   const defaultTableSize = useSettingsStore((s) => s.defaultTableSize);
@@ -188,6 +195,7 @@ export function SettingsScreen({ onBack, testID }: SettingsScreenProps) {
   const setFourColorDeck = useSettingsStore((s) => s.setFourColorDeck);
   const setAutoMuckEnabled = useSettingsStore((s) => s.setAutoMuckEnabled);
   const setShowHandStrengthBadge = useSettingsStore((s) => s.setShowHandStrengthBadge);
+  const setPrivacyDiagnosticsOptIn = useSettingsStore((s) => s.setPrivacyDiagnosticsOptIn);
   const setReducedMotionMode = useSettingsStore((s) => s.setReducedMotionMode);
   const setBotSpeed = useSettingsStore((s) => s.setBotSpeed);
   const setDefaultTableSize = useSettingsStore((s) => s.setDefaultTableSize);
@@ -222,6 +230,92 @@ export function SettingsScreen({ onBack, testID }: SettingsScreenProps) {
     setEditingUsername(false);
     showToast(`Display name updated to ${saved}`);
   }, [setUsername, usernameDraft, showToast]);
+
+  const isCloudLinked = syncStatus !== 'unlinked' && Boolean(profile?.cloudProvider);
+
+  const syncStatusLabel = (() => {
+    switch (syncStatus) {
+      case 'unlinked':
+        return 'Not Linked';
+      case 'syncing':
+        return 'Syncing...';
+      case 'synced':
+        return 'Synced';
+      case 'conflict':
+        return 'Conflict';
+      case 'error':
+        return 'Sync Error';
+      case 'idle':
+      default:
+        return isCloudLinked ? 'Linked' : 'Not Linked';
+    }
+  })();
+
+  const syncDescription = (() => {
+    if (syncStatus === 'error' && syncError) {
+      return syncError;
+    }
+    if (syncStatus === 'syncing') {
+      return 'Syncing your progress safely...';
+    }
+    if (syncStatus === 'conflict') {
+      return 'Tap to resolve chip balance conflict';
+    }
+    if (syncStatus === 'synced') {
+      return 'Backed up to your device cloud account';
+    }
+    if (isCloudLinked) {
+      return 'Tap to sync now';
+    }
+    return 'Offline Guest • Tap to link cloud backup';
+  })();
+
+  const syncBadgeColor =
+    syncStatus === 'synced'
+      ? theme.accentSuccess
+      : syncStatus === 'conflict' || syncStatus === 'error'
+        ? theme.accentWarning
+        : syncStatus === 'syncing'
+          ? theme.accentPrimary
+          : theme.textSecondary;
+
+  const handleCloudSyncPress = useCallback(async () => {
+    if (syncStatus === 'syncing') {
+      return;
+    }
+    if (!isCloudLinked) {
+      const result = await linkCloudSync();
+      if (result.status === 'synced') {
+        showToast('Cloud Sync linked and synced');
+      } else if (result.status === 'error') {
+        showToast(result.error ?? 'Could not link Cloud Sync');
+      }
+      return;
+    }
+
+    const result = await runCloudSync();
+    if (result.status === 'synced') {
+      showToast('Cloud Sync complete');
+    } else if (result.status === 'error') {
+      showToast(result.error ?? 'Cloud Sync failed');
+    }
+  }, [isCloudLinked, linkCloudSync, runCloudSync, showToast, syncStatus]);
+
+  const handleUnlinkCloudSync = useCallback(() => {
+    unlinkCloudSync();
+    showToast('Cloud Sync unlinked');
+  }, [unlinkCloudSync, showToast]);
+
+  const handleRestoreMembership = useCallback(async () => {
+    const result = await restoreMembership();
+    if (result.success && result.active) {
+      showToast('Suited Plus membership restored!');
+    } else if (result.success) {
+      showToast('No active membership found to restore.');
+    } else {
+      showToast(result.error ?? 'Restore purchases unavailable.');
+    }
+  }, [restoreMembership, showToast]);
 
   return (
     <View
@@ -356,26 +450,67 @@ export function SettingsScreen({ onBack, testID }: SettingsScreenProps) {
               ) : null}
             </View>
 
-            <View style={[styles.row, { borderTopWidth: 1, borderTopColor: theme.borderSubtle }]}>
-              <View style={styles.rowTextGroup}>
-                <Text style={[styles.rowLabel, { color: theme.textPrimary }]}>
-                  Cloud Sync (iCloud / Play Games)
-                </Text>
-                <Text style={[styles.rowDescription, { color: theme.textSecondary }]}>
-                  Offline Guest • Sync arrives in Phase 2
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.statusChip,
-                  {
-                    backgroundColor: theme.bgElevated,
-                    borderColor: theme.borderSubtle,
-                  },
-                ]}
+            <View style={[styles.cloudSyncBlock, { borderTopWidth: 1, borderTopColor: theme.borderSubtle }]}>
+              <PressableScale
+                testID="settings-cloud-sync-btn"
+                accessibilityRole="button"
+                accessibilityLabel={`Cloud Sync, ${syncStatusLabel}`}
+                disabled={syncStatus === 'syncing'}
+                reducedMotion={reducedMotion}
+                onPress={() => void handleCloudSyncPress()}
+                style={styles.cloudSyncRow}
               >
-                <Text style={[styles.statusChipText, { color: theme.textSecondary }]}>Phase 2</Text>
-              </View>
+                <View style={styles.rowTextGroup}>
+                  <Text style={[styles.rowLabel, { color: theme.textPrimary }]}>
+                    Cloud Sync (iCloud / Play Games)
+                  </Text>
+                  <Text style={[styles.rowDescription, { color: theme.textSecondary }]}>
+                    {syncDescription}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.statusChip,
+                    {
+                      backgroundColor: theme.bgElevated,
+                      borderColor:
+                        syncStatus === 'synced' || syncStatus === 'syncing'
+                          ? syncBadgeColor
+                          : theme.borderSubtle,
+                    },
+                  ]}
+                >
+                  <Text
+                    testID="settings-cloud-sync-status"
+                    style={[styles.statusChipText, { color: syncBadgeColor }]}
+                  >
+                    {syncStatusLabel}
+                  </Text>
+                </View>
+              </PressableScale>
+
+              {isCloudLinked ? (
+                <View style={styles.unlinkRow}>
+                  <PressableScale
+                    testID="settings-cloud-sync-unlink"
+                    accessibilityRole="button"
+                    accessibilityLabel="Unlink Cloud Sync"
+                    reducedMotion={reducedMotion}
+                    onPress={handleUnlinkCloudSync}
+                    style={[
+                      styles.inlinePillButton,
+                      {
+                        backgroundColor: theme.bgElevated,
+                        borderColor: theme.borderSubtle,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.inlinePillText, { color: theme.textSecondary }]}>
+                      Unlink
+                    </Text>
+                  </PressableScale>
+                </View>
+              ) : null}
             </View>
           </View>
         </View>
@@ -427,6 +562,13 @@ export function SettingsScreen({ onBack, testID }: SettingsScreenProps) {
               description="Display your current made hand badge"
               value={showHandStrengthBadge}
               onValueChange={setShowHandStrengthBadge}
+            />
+            <ToggleRow
+              testID="settings-toggle-privacy-diagnostics"
+              label="Share Crash Reports & Diagnostics"
+              description="Anonymous stability reports under Privacy & Diagnostics"
+              value={privacyDiagnosticsOptIn}
+              onValueChange={setPrivacyDiagnosticsOptIn}
             />
             <SegmentedRow
               label="Reduced Motion"
@@ -499,6 +641,25 @@ export function SettingsScreen({ onBack, testID }: SettingsScreenProps) {
                 <Text style={[styles.rowLabel, { color: theme.textPrimary }]}>Hand Rankings</Text>
                 <Text style={[styles.rowDescription, { color: theme.textSecondary }]}>
                   Royal Flush through High Card visual reference
+                </Text>
+              </View>
+              <ChevronRight color={theme.textSecondary} />
+            </PressableScale>
+
+            <PressableScale
+              testID="settings-restore-membership"
+              accessibilityRole="button"
+              accessibilityLabel="Restore Purchases (Membership)"
+              reducedMotion={reducedMotion}
+              onPress={() => void handleRestoreMembership()}
+              style={[styles.navRow, { borderTopWidth: 1, borderTopColor: theme.borderSubtle }]}
+            >
+              <View style={styles.rowTextGroup}>
+                <Text style={[styles.rowLabel, { color: theme.textPrimary }]}>
+                  Restore Purchases (Membership)
+                </Text>
+                <Text style={[styles.rowDescription, { color: theme.textSecondary }]}>
+                  Re-sync Suited Plus status with your store account
                 </Text>
               </View>
               <ChevronRight color={theme.textSecondary} />
@@ -624,6 +785,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
     gap: SPACING.md,
+  },
+  cloudSyncBlock: {
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    gap: SPACING.sm,
+  },
+  cloudSyncRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+  },
+  unlinkRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
   },
   navRow: {
     flexDirection: 'row',

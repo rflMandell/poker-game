@@ -122,9 +122,14 @@ export const MMKV_KEYS = {
   dailyBonusStreak: 'economy.dailyBonusStreak',
   rewardedAdsCount: 'economy.rewardedAdsCount',
   rewardedAdsDateKey: 'economy.rewardedAdsDateKey',
+  lastWheelSpinAt: 'economy.lastWheelSpinAt',
+  wheelBonusSpinsUsed: 'economy.wheelBonusSpinsUsed',
+  wheelBonusSpinDateKey: 'economy.wheelBonusSpinDateKey',
   lastPreferredMode: 'table.lastPreferredMode',
   lastPreferredSeats: 'table.lastPreferredSeats',
   cloudSyncEnabled: 'account.cloudSyncEnabled',
+  syncDeviceId: 'account.syncDeviceId',
+  lastSyncedAt: 'account.lastSyncedAt',
 } as const;
 
 export type MmkvKey = (typeof MMKV_KEYS)[keyof typeof MMKV_KEYS];

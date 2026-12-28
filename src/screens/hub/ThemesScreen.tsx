@@ -24,7 +24,7 @@ function getUnlockLabel(item: ThemeCosmeticItem): string {
     return `Level ${item.unlockLevel}`;
   }
   if (item.unlockSource === 'membership') {
-    return 'Membership';
+    return 'Suited Plus';
   }
   return 'Locked';
 }
@@ -33,6 +33,7 @@ export function ThemesScreen({ onBack, testID }: ThemesScreenProps) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const goBack = useUiStore((s) => s.goBack);
+  const navigate = useUiStore((s) => s.navigate);
   const showToast = useUiStore((s) => s.showToast);
   const systemReduceMotion = useUiStore((s) => s.systemReduceMotion);
 
@@ -43,6 +44,7 @@ export function ThemesScreen({ onBack, testID }: ThemesScreenProps) {
   const reducedMotion = getEffectiveReducedMotion(systemReduceMotion, reducedMotionMode);
 
   const profileLevel = usePlayerStore((s) => s.profile?.level ?? 0);
+  const membershipActive = usePlayerStore((s) => s.profile?.membershipActive ?? false);
   const unlockedCosmetics = usePlayerStore((s) => s.unlockedCosmetics);
   const isThemeUnlocked = usePlayerStore((s) => s.isThemeUnlocked);
 
@@ -61,7 +63,7 @@ export function ThemesScreen({ onBack, testID }: ThemesScreenProps) {
       map.set(item.id, isThemeUnlocked(item.id));
     }
     return map;
-  }, [isThemeUnlocked, profileLevel, unlockedCosmetics]);
+  }, [isThemeUnlocked, profileLevel, membershipActive, unlockedCosmetics]);
 
   const themeRows = useMemo(() => {
     const rows: ThemeCosmeticItem[][] = [];
@@ -81,15 +83,21 @@ export function ThemesScreen({ onBack, testID }: ThemesScreenProps) {
 
   const handleSelectTheme = useCallback(
     (item: ThemeCosmeticItem) => {
+      const isUnlocked = unlockedMap.get(item.id) ?? false;
       setPreviewThemeId(item.id);
-      if (unlockedMap.get(item.id)) {
+      if (isUnlocked) {
         if (item.id !== activeThemeId) {
           setActiveThemeId(item.id);
           showToast(`${item.nameEn} theme equipped`);
         }
+        return;
+      }
+      if (item.unlockSource === 'membership') {
+        showToast(`${item.nameEn} requires Suited Plus`);
+        navigate('membership');
       }
     },
-    [unlockedMap, activeThemeId, setActiveThemeId, showToast],
+    [unlockedMap, activeThemeId, setActiveThemeId, showToast, navigate],
   );
 
   return (
@@ -213,6 +221,7 @@ export function ThemesScreen({ onBack, testID }: ThemesScreenProps) {
                 const isUnlocked = unlockedMap.get(item.id) ?? false;
                 const isEquipped = item.id === activeThemeId;
                 const isSelectedPreview = item.id === previewThemeId;
+                const isMembershipLocked = !isUnlocked && item.unlockSource === 'membership';
 
                 const statusText = isEquipped
                   ? 'Equipped ✓'
@@ -295,6 +304,8 @@ export function ThemesScreen({ onBack, testID }: ThemesScreenProps) {
                         styles.tileStatusPill,
                         {
                           backgroundColor: isEquipped ? theme.accentPrimary : theme.bgElevated,
+                          borderColor: isMembershipLocked ? theme.accentPrimary : 'transparent',
+                          borderWidth: isMembershipLocked ? 1 : 0,
                         },
                       ]}
                     >
@@ -306,7 +317,9 @@ export function ThemesScreen({ onBack, testID }: ThemesScreenProps) {
                               ? theme.bgPrimary
                               : isUnlocked
                                 ? theme.accentSuccess
-                                : theme.textSecondary,
+                                : isMembershipLocked
+                                  ? theme.accentPrimary
+                                  : theme.textSecondary,
                           },
                         ]}
                       >

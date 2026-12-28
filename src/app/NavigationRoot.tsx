@@ -2,8 +2,12 @@ import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import {
+  BacksScreen,
+  ChipsScreen,
+  FacesScreen,
   HouseRulesScreen,
   JourneyScreen,
+  MembershipScreen,
   MenuHubModal,
   OutOfChipsModal,
   Phase2PreviewScreen,
@@ -12,10 +16,12 @@ import {
   RewardsScreen,
   SettingsScreen,
   SplashScreen,
+  SyncConflictModal,
   TableScreen,
   TableSetupModal,
   ThemesScreen,
   TournamentPodiumModal,
+  WheelScreen,
 } from '@screens/index';
 import { useUiStore } from '@stores/index';
 import { RADII, SPACING, TYPOGRAPHY, useTheme } from '@theme/index';
@@ -49,6 +55,16 @@ export function NavigationRoot() {
         return <ThemesScreen />;
       case 'rewards':
         return <RewardsScreen />;
+      case 'wheel':
+        return <WheelScreen />;
+      case 'faces':
+        return <FacesScreen />;
+      case 'backs':
+        return <BacksScreen />;
+      case 'chips':
+        return <ChipsScreen />;
+      case 'membership':
+        return <MembershipScreen />;
       case 'houseRules':
         return <HouseRulesScreen mode="rules" />;
       case 'handRankings':
@@ -68,6 +84,7 @@ export function NavigationRoot() {
       {modal === 'outOfChips' ? <OutOfChipsModal /> : null}
       {modal === 'rebuy' ? <RebuyTopUpModal /> : null}
       {modal === 'tournamentPodium' ? <TournamentPodiumModal /> : null}
+      {modal === 'syncConflict' ? <SyncConflictModal /> : null}
 
       {toastMessage ? (
         <View

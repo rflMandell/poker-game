@@ -8,12 +8,24 @@ export type AppScreen =
   | 'settings'
   | 'themes'
   | 'rewards'
+  | 'wheel'
+  | 'faces'
+  | 'backs'
+  | 'chips'
+  | 'membership'
   | 'houseRules'
   | 'handRankings'
   | 'phase2Preview';
 
 export type AppModal =
-  'none' | 'menuHub' | 'tableSetup' | 'profile' | 'outOfChips' | 'rebuy' | 'tournamentPodium';
+  | 'none'
+  | 'menuHub'
+  | 'tableSetup'
+  | 'profile'
+  | 'outOfChips'
+  | 'rebuy'
+  | 'tournamentPodium'
+  | 'syncConflict';
 
 export type ReducedMotionMode = 'system' | 'on' | 'off';
 

@@ -410,7 +410,12 @@ describe('cosmeticsCatalog', () => {
     ]);
     expect(HUB_MENU_ITEMS.filter((item) => item.mvpActive).map((item) => item.id)).toEqual([
       'rewards',
+      'wheel',
+      'faces',
+      'backs',
       'themes',
+      'chips',
+      'membership',
       'settings',
     ]);
 
@@ -434,7 +439,9 @@ describe('cosmeticsCatalog', () => {
     expect(isThemeUnlocked(byId.smoke!, 50)).toBe(true);
     expect(isThemeUnlocked(byId.twilight!, 99)).toBe(false);
     expect(isThemeUnlocked(byId.ember!, 99)).toBe(false);
-    expect(THEME_CATALOG.filter((t) => t.mvpActive)).toHaveLength(6);
+    expect(isThemeUnlocked(byId.twilight!, 0, true)).toBe(true);
+    expect(isThemeUnlocked(byId.ember!, 0, true)).toBe(true);
+    expect(THEME_CATALOG.filter((t) => t.mvpActive)).toHaveLength(8);
   });
 
   it('defines canonical face, back, and chip catalogs', () => {

@@ -5,22 +5,32 @@ import { createCryptoUuid } from '@services/cryptoRng';
 import { INITIAL_SCHEMA_SQL, SQLITE_PRAGMAS_SQL } from './migrations/001_initial_schema';
 import { createAppKeyValueStore, type KeyValueStore } from './mmkv';
 import type {
+  AchievementRecord,
   ApplyWalletTxInput,
+  CloudSyncMetadataPatch,
   CompleteSessionPatch,
   CosmeticCategory,
   CosmeticInventoryRecord,
   CreateSessionInput,
   GameSessionRecord,
   HandHistorySummaryRecord,
+  MissionRecord,
   PlayerProfileRecord,
   RecordHandStatsDelta,
   SavedMatchSnapshot,
+  SeasonProgressRecord,
   UnlockCosmeticInput,
   UpdateSessionPatch,
   WalletTransactionRecord,
 } from './types';
+import {
+  createAchievementsRepository,
+  type AchievementsRepository,
+} from './repositories/achievementsRepo';
 import { createLedgerRepository, type LedgerRepository } from './repositories/ledgerRepo';
+import { createMissionsRepository, type MissionsRepository } from './repositories/missionsRepo';
 import { createProfileRepository, type ProfileRepository } from './repositories/profileRepo';
+import { createSeasonRepository, type SeasonRepository } from './repositories/seasonRepo';
 import { createSessionRepository, type SessionRepository } from './repositories/sessionRepo';
 import {
   computeIntegrityHash,
@@ -90,6 +100,8 @@ export interface StorageBackend {
   ): PlayerProfileRecord;
   getProfile(): PlayerProfileRecord | null;
   updateUsername(username: string, now?: number): PlayerProfileRecord;
+  updateMembership(active: boolean, expiresAt: number | null, now?: number): PlayerProfileRecord;
+  updateCloudSyncState(patch: CloudSyncMetadataPatch, now?: number): PlayerProfileRecord;
   recordHandStats(delta: RecordHandStatsDelta, now?: number): PlayerProfileRecord;
   addXpAndUpdateLevel(xpDelta: number, newLevel: number, now?: number): PlayerProfileRecord;
   unlockCosmetic(item: UnlockCosmeticInput, now?: number): CosmeticInventoryRecord;
@@ -112,6 +124,18 @@ export interface StorageBackend {
   recordHandHistorySummary(summary: HandHistorySummaryRecord): HandHistorySummaryRecord;
   listRecentHands(limit?: number): HandHistorySummaryRecord[];
   listRecentSessions(limit?: number): GameSessionRecord[];
+  // Season progress
+  getSeasonProgress(seasonId: string): SeasonProgressRecord | null;
+  upsertSeasonProgress(record: SeasonProgressRecord): SeasonProgressRecord;
+  // Missions
+  getMissionById(missionId: string): MissionRecord | null;
+  upsertMission(record: MissionRecord): MissionRecord;
+  expireElapsedMissions(now: number): number;
+  listMissionsByExpiryAfter(now: number): MissionRecord[];
+  // Achievements
+  getAchievementByCode(code: string): AchievementRecord | null;
+  upsertAchievement(record: AchievementRecord): AchievementRecord;
+  listAchievements(): AchievementRecord[];
   // Match snapshot
   saveMatchSnapshotRow(row: StoredMatchSnapshotRow): void;
   getActiveMatchSnapshotRow(): StoredMatchSnapshotRow | null;
@@ -209,6 +233,47 @@ interface RawSnapshotRow {
   state_json: string;
   integrity_hash: string;
   is_active: number;
+  updated_at: number;
+}
+
+interface RawSeasonProgressRow {
+  season_id: string;
+  season_xp: number;
+  current_tier: number;
+  claimed_free_tiers_json: string;
+  claimed_member_tiers_json: string;
+  starts_at: number;
+  ends_at: number;
+  updated_at: number;
+}
+
+interface RawMissionRow {
+  mission_id: string;
+  template_code: string;
+  cadence: MissionRecord['cadence'];
+  title_en: string;
+  description_en: string;
+  target_value: number;
+  current_value: number;
+  reward_chips: number;
+  reward_season_xp: number;
+  status: MissionRecord['status'];
+  expires_at: number;
+  completed_at: number | null;
+  claimed_at: number | null;
+  updated_at: number;
+}
+
+interface RawAchievementRow {
+  achievement_code: string;
+  title_en: string;
+  description_en: string;
+  target_value: number;
+  current_value: number;
+  reward_chips: number;
+  reward_cosmetic_id: string | null;
+  unlocked_at: number | null;
+  claimed_at: number | null;
   updated_at: number;
 }
 
@@ -325,6 +390,59 @@ function mapSnapshotRow(row: RawSnapshotRow): StoredMatchSnapshotRow {
   };
 }
 
+function parseNumberArray(raw: string): number[] {
+  const parsed = parseJsonOrNull<unknown>(raw);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((value): value is number => typeof value === 'number' && Number.isInteger(value));
+}
+
+function mapSeasonProgressRow(row: RawSeasonProgressRow): SeasonProgressRecord {
+  return {
+    seasonId: row.season_id,
+    seasonXp: row.season_xp,
+    currentTier: row.current_tier,
+    claimedFreeTiers: parseNumberArray(row.claimed_free_tiers_json),
+    claimedMemberTiers: parseNumberArray(row.claimed_member_tiers_json),
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapMissionRow(row: RawMissionRow): MissionRecord {
+  return {
+    missionId: row.mission_id,
+    templateCode: row.template_code,
+    cadence: row.cadence,
+    titleEn: row.title_en,
+    descriptionEn: row.description_en,
+    targetValue: row.target_value,
+    currentValue: row.current_value,
+    rewardChips: row.reward_chips,
+    rewardSeasonXp: row.reward_season_xp,
+    status: row.status,
+    expiresAt: row.expires_at,
+    completedAt: row.completed_at,
+    claimedAt: row.claimed_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapAchievementRow(row: RawAchievementRow): AchievementRecord {
+  return {
+    achievementCode: row.achievement_code,
+    titleEn: row.title_en,
+    descriptionEn: row.description_en,
+    targetValue: row.target_value,
+    currentValue: row.current_value,
+    rewardChips: row.reward_chips,
+    rewardCosmeticId: row.reward_cosmetic_id,
+    unlockedAt: row.unlocked_at,
+    claimedAt: row.claimed_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 export class SqliteStorageBackend implements StorageBackend {
   readonly mode = 'sqlite' as const;
 
@@ -424,6 +542,66 @@ export class SqliteStorageBackend implements StorageBackend {
     );
     const updated = this.getProfile();
     if (!updated) throw new Error('Profile disappeared after username update');
+    return updated;
+  }
+
+  updateMembership(
+    active: boolean,
+    expiresAt: number | null,
+    now = Date.now(),
+  ): PlayerProfileRecord {
+    const profile = this.getProfile();
+    if (!profile) {
+      throw new Error('Cannot update membership: player profile does not exist');
+    }
+    this.db.runSync(
+      'UPDATE player_profile SET membership_active = ?, membership_expires_at = ?, updated_at = ? WHERE id = ?',
+      active ? 1 : 0,
+      expiresAt,
+      now,
+      profile.id,
+    );
+    const updated = this.getProfile();
+    if (!updated) throw new Error('Profile disappeared after membership update');
+    return updated;
+  }
+
+  updateCloudSyncState(patch: CloudSyncMetadataPatch, now = Date.now()): PlayerProfileRecord {
+    const profile = this.getProfile();
+    if (!profile) {
+      throw new Error('Cannot update cloud sync state: player profile does not exist');
+    }
+    const cloudProvider =
+      patch.cloudProvider !== undefined ? patch.cloudProvider : profile.cloudProvider;
+    const cloudPlayerId =
+      patch.cloudPlayerId !== undefined ? patch.cloudPlayerId : profile.cloudPlayerId;
+    const syncCounter =
+      patch.syncCounter !== undefined
+        ? patch.syncCounter
+        : patch.incrementSyncCounter
+          ? profile.syncCounter + 1
+          : profile.syncCounter;
+    assertNonNegativeInteger(syncCounter, 'syncCounter');
+    const lastSyncedAt =
+      patch.lastSyncedAt !== undefined ? patch.lastSyncedAt : profile.lastSyncedAt;
+
+    this.db.runSync(
+      `UPDATE player_profile SET
+        cloud_provider = ?,
+        cloud_player_id = ?,
+        sync_counter = ?,
+        last_synced_at = ?,
+        updated_at = ?
+       WHERE id = ?`,
+      cloudProvider,
+      cloudPlayerId,
+      syncCounter,
+      lastSyncedAt,
+      now,
+      profile.id,
+    );
+    const updated = this.getProfile();
+    if (!updated) throw new Error('Profile disappeared after cloud sync update');
     return updated;
   }
 
@@ -861,6 +1039,143 @@ export class SqliteStorageBackend implements StorageBackend {
     return rows.map(mapSessionRow);
   }
 
+  getSeasonProgress(seasonId: string): SeasonProgressRecord | null {
+    const row = this.db.getFirstSync<RawSeasonProgressRow>(
+      'SELECT * FROM season_progress WHERE season_id = ?',
+      seasonId,
+    );
+    return row ? mapSeasonProgressRow(row) : null;
+  }
+
+  upsertSeasonProgress(record: SeasonProgressRecord): SeasonProgressRecord {
+    assertNonNegativeInteger(record.seasonXp, 'seasonXp');
+    const safeTier = Math.max(1, Math.floor(record.currentTier));
+
+    this.db.runSync(
+      `INSERT OR REPLACE INTO season_progress (
+        season_id, season_xp, current_tier,
+        claimed_free_tiers_json, claimed_member_tiers_json,
+        starts_at, ends_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      record.seasonId,
+      record.seasonXp,
+      safeTier,
+      JSON.stringify(record.claimedFreeTiers),
+      JSON.stringify(record.claimedMemberTiers),
+      record.startsAt,
+      record.endsAt,
+      record.updatedAt,
+    );
+    const row = this.db.getFirstSync<RawSeasonProgressRow>(
+      'SELECT * FROM season_progress WHERE season_id = ?',
+      record.seasonId,
+    );
+    if (!row) throw new Error('Failed to load upserted season progress');
+    return mapSeasonProgressRow(row);
+  }
+
+  getMissionById(missionId: string): MissionRecord | null {
+    const row = this.db.getFirstSync<RawMissionRow>(
+      'SELECT * FROM missions WHERE mission_id = ?',
+      missionId,
+    );
+    return row ? mapMissionRow(row) : null;
+  }
+
+  upsertMission(record: MissionRecord): MissionRecord {
+    assertNonNegativeInteger(record.currentValue, 'currentValue');
+    this.db.runSync(
+      `INSERT OR REPLACE INTO missions (
+        mission_id, template_code, cadence, title_en, description_en,
+        target_value, current_value, reward_chips, reward_season_xp,
+        status, expires_at, completed_at, claimed_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      record.missionId,
+      record.templateCode,
+      record.cadence,
+      record.titleEn,
+      record.descriptionEn,
+      record.targetValue,
+      record.currentValue,
+      record.rewardChips,
+      record.rewardSeasonXp,
+      record.status,
+      record.expiresAt,
+      record.completedAt,
+      record.claimedAt,
+      record.updatedAt,
+    );
+    const row = this.db.getFirstSync<RawMissionRow>(
+      'SELECT * FROM missions WHERE mission_id = ?',
+      record.missionId,
+    );
+    if (!row) throw new Error('Failed to load upserted mission');
+    return mapMissionRow(row);
+  }
+
+  expireElapsedMissions(now: number): number {
+    const result = this.db.runSync(
+      `UPDATE missions
+       SET status = 'expired', updated_at = ?
+       WHERE expires_at <= ? AND status IN ('active', 'completed')`,
+      now,
+      now,
+    );
+    return result.changes;
+  }
+
+  listMissionsByExpiryAfter(now: number): MissionRecord[] {
+    const rows = this.db.getAllSync<RawMissionRow>(
+      `SELECT * FROM missions
+       WHERE expires_at > ? AND status != 'expired'
+       ORDER BY cadence ASC, mission_id ASC`,
+      now,
+    );
+    return rows.map(mapMissionRow);
+  }
+
+  getAchievementByCode(code: string): AchievementRecord | null {
+    const row = this.db.getFirstSync<RawAchievementRow>(
+      'SELECT * FROM achievements WHERE achievement_code = ?',
+      code,
+    );
+    return row ? mapAchievementRow(row) : null;
+  }
+
+  upsertAchievement(record: AchievementRecord): AchievementRecord {
+    assertNonNegativeInteger(record.currentValue, 'currentValue');
+    this.db.runSync(
+      `INSERT OR REPLACE INTO achievements (
+        achievement_code, title_en, description_en,
+        target_value, current_value, reward_chips, reward_cosmetic_id,
+        unlocked_at, claimed_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      record.achievementCode,
+      record.titleEn,
+      record.descriptionEn,
+      record.targetValue,
+      record.currentValue,
+      record.rewardChips,
+      record.rewardCosmeticId,
+      record.unlockedAt,
+      record.claimedAt,
+      record.updatedAt,
+    );
+    const row = this.db.getFirstSync<RawAchievementRow>(
+      'SELECT * FROM achievements WHERE achievement_code = ?',
+      record.achievementCode,
+    );
+    if (!row) throw new Error('Failed to load upserted achievement');
+    return mapAchievementRow(row);
+  }
+
+  listAchievements(): AchievementRecord[] {
+    const rows = this.db.getAllSync<RawAchievementRow>(
+      'SELECT * FROM achievements ORDER BY rowid ASC',
+    );
+    return rows.map(mapAchievementRow);
+  }
+
   saveMatchSnapshotRow(row: StoredMatchSnapshotRow): void {
     this.db.runSync(
       `INSERT OR REPLACE INTO match_snapshot (
@@ -912,6 +1227,10 @@ export class InMemoryStorageBackend implements StorageBackend {
   private readonly sessionOrder: string[] = [];
   private readonly handHistory = new Map<string, HandHistorySummaryRecord>();
   private readonly handOrder: string[] = [];
+  private readonly seasons = new Map<string, SeasonProgressRecord>();
+  private readonly missions = new Map<string, MissionRecord>();
+  private readonly achievements = new Map<string, AchievementRecord>();
+  private readonly achievementOrder: string[] = [];
   private activeSnapshot: StoredMatchSnapshotRow | null = null;
 
   getOrCreateGuestProfile(
@@ -976,6 +1295,49 @@ export class InMemoryStorageBackend implements StorageBackend {
       throw new Error('Cannot update username: player profile does not exist');
     }
     this.profile = { ...this.profile, username, updatedAt: now };
+    return { ...this.profile };
+  }
+
+  updateMembership(
+    active: boolean,
+    expiresAt: number | null,
+    now = Date.now(),
+  ): PlayerProfileRecord {
+    if (!this.profile) {
+      throw new Error('Cannot update membership: player profile does not exist');
+    }
+    this.profile = {
+      ...this.profile,
+      membershipActive: active,
+      membershipExpiresAt: expiresAt,
+      updatedAt: now,
+    };
+    return { ...this.profile };
+  }
+
+  updateCloudSyncState(patch: CloudSyncMetadataPatch, now = Date.now()): PlayerProfileRecord {
+    if (!this.profile) {
+      throw new Error('Cannot update cloud sync state: player profile does not exist');
+    }
+    const syncCounter =
+      patch.syncCounter !== undefined
+        ? patch.syncCounter
+        : patch.incrementSyncCounter
+          ? this.profile.syncCounter + 1
+          : this.profile.syncCounter;
+    assertNonNegativeInteger(syncCounter, 'syncCounter');
+
+    this.profile = {
+      ...this.profile,
+      cloudProvider:
+        patch.cloudProvider !== undefined ? patch.cloudProvider : this.profile.cloudProvider,
+      cloudPlayerId:
+        patch.cloudPlayerId !== undefined ? patch.cloudPlayerId : this.profile.cloudPlayerId,
+      syncCounter,
+      lastSyncedAt:
+        patch.lastSyncedAt !== undefined ? patch.lastSyncedAt : this.profile.lastSyncedAt,
+      updatedAt: now,
+    };
     return { ...this.profile };
   }
 
@@ -1242,6 +1604,90 @@ export class InMemoryStorageBackend implements StorageBackend {
       .map(({ entry }) => ({ ...entry }));
   }
 
+  getSeasonProgress(seasonId: string): SeasonProgressRecord | null {
+    const existing = this.seasons.get(seasonId);
+    if (!existing) return null;
+    return {
+      ...existing,
+      claimedFreeTiers: [...existing.claimedFreeTiers],
+      claimedMemberTiers: [...existing.claimedMemberTiers],
+    };
+  }
+
+  upsertSeasonProgress(record: SeasonProgressRecord): SeasonProgressRecord {
+    assertNonNegativeInteger(record.seasonXp, 'seasonXp');
+    const saved: SeasonProgressRecord = {
+      ...record,
+      currentTier: Math.max(1, Math.floor(record.currentTier)),
+      claimedFreeTiers: [...record.claimedFreeTiers],
+      claimedMemberTiers: [...record.claimedMemberTiers],
+    };
+    this.seasons.set(saved.seasonId, saved);
+    return {
+      ...saved,
+      claimedFreeTiers: [...saved.claimedFreeTiers],
+      claimedMemberTiers: [...saved.claimedMemberTiers],
+    };
+  }
+
+  getMissionById(missionId: string): MissionRecord | null {
+    const existing = this.missions.get(missionId);
+    return existing ? { ...existing } : null;
+  }
+
+  upsertMission(record: MissionRecord): MissionRecord {
+    assertNonNegativeInteger(record.currentValue, 'currentValue');
+    const saved: MissionRecord = { ...record };
+    this.missions.set(saved.missionId, saved);
+    return { ...saved };
+  }
+
+  expireElapsedMissions(now: number): number {
+    let changed = 0;
+    for (const [id, mission] of this.missions.entries()) {
+      if (
+        mission.expiresAt <= now &&
+        (mission.status === 'active' || mission.status === 'completed')
+      ) {
+        this.missions.set(id, { ...mission, status: 'expired', updatedAt: now });
+        changed += 1;
+      }
+    }
+    return changed;
+  }
+
+  listMissionsByExpiryAfter(now: number): MissionRecord[] {
+    return Array.from(this.missions.values())
+      .filter((mission) => mission.expiresAt > now && mission.status !== 'expired')
+      .sort(
+        (a, b) =>
+          a.cadence.localeCompare(b.cadence) || a.missionId.localeCompare(b.missionId),
+      )
+      .map((mission) => ({ ...mission }));
+  }
+
+  getAchievementByCode(code: string): AchievementRecord | null {
+    const existing = this.achievements.get(code);
+    return existing ? { ...existing } : null;
+  }
+
+  upsertAchievement(record: AchievementRecord): AchievementRecord {
+    assertNonNegativeInteger(record.currentValue, 'currentValue');
+    if (!this.achievements.has(record.achievementCode)) {
+      this.achievementOrder.push(record.achievementCode);
+    }
+    const saved: AchievementRecord = { ...record };
+    this.achievements.set(saved.achievementCode, saved);
+    return { ...saved };
+  }
+
+  listAchievements(): AchievementRecord[] {
+    return this.achievementOrder
+      .map((code) => this.achievements.get(code))
+      .filter((entry): entry is AchievementRecord => entry !== undefined)
+      .map((entry) => ({ ...entry }));
+  }
+
   saveMatchSnapshotRow(row: StoredMatchSnapshotRow): void {
     if (!this.sessions.has(row.sessionId)) {
       throw new Error(`FOREIGN KEY constraint failed: session '${row.sessionId}' not found`);
@@ -1275,6 +1721,9 @@ export interface StorageContainer {
   readonly ledgerRepo: LedgerRepository;
   readonly sessionRepo: SessionRepository;
   readonly snapshotRepo: SnapshotRepository;
+  readonly seasonRepo: SeasonRepository;
+  readonly missionsRepo: MissionsRepository;
+  readonly achievementsRepo: AchievementsRepository;
   readonly computeIntegrityHash: typeof computeIntegrityHash;
 }
 
@@ -1309,6 +1758,9 @@ export function createStorageContainer(
     ledgerRepo: createLedgerRepository(backend),
     sessionRepo: createSessionRepository(backend),
     snapshotRepo: createSnapshotRepository(backend),
+    seasonRepo: createSeasonRepository(backend),
+    missionsRepo: createMissionsRepository(backend),
+    achievementsRepo: createAchievementsRepository(backend),
     computeIntegrityHash,
   };
 }

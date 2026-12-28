@@ -538,6 +538,13 @@ function applyTransitionAndEffects(
       roomMultiplier: room.xpMultiplier,
       isTournament: context.mode === 'tournament',
       tournamentPlacement: heroPlacement,
+      roomId: context.roomId,
+      maxSeats: context.maxSeats,
+      wentToShowdown: completedSummary.wentToShowdown,
+      wonAllIn:
+        heroWon &&
+        Boolean(nextState.seats.find((s) => s.seatIndex === HERO_SEAT_INDEX)?.allIn),
+      wonWithoutShowdown: heroWon && !completedSummary.wentToShowdown,
     });
 
     try {
@@ -571,6 +578,9 @@ function applyTransitionAndEffects(
       totalPlayers: tournamentResult.totalPlayers,
       prizePool: tournamentResult.prizePool,
     });
+    usePlayerStore
+      .getState()
+      .recordTournamentCompleted(context.roomId, context.maxSeats, tournamentResult.placement);
 
     try {
       storage.sessionRepo.completeSession(context.sessionId, {

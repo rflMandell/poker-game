@@ -58,6 +58,7 @@ export function RewardsScreen({ onBack, testID }: RewardsScreenProps) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const goBack = useUiStore((s) => s.goBack);
+  const navigate = useUiStore((s) => s.navigate);
   const showToast = useUiStore((s) => s.showToast);
   const systemReduceMotion = useUiStore((s) => s.systemReduceMotion);
   const reducedMotionMode = useSettingsStore((s) => s.reducedMotionMode);
@@ -69,12 +70,20 @@ export function RewardsScreen({ onBack, testID }: RewardsScreenProps) {
   const dailyBonusStreak = usePlayerStore((s) => s.dailyBonusStreak);
   const rewardedAdsCount = usePlayerStore((s) => s.rewardedAdsCount);
   const rewardedAdsDateKey = usePlayerStore((s) => s.rewardedAdsDateKey);
+  usePlayerStore((s) => s.lastWheelSpinAt);
+  usePlayerStore((s) => s.wheelBonusSpinsUsed);
+  usePlayerStore((s) => s.wheelBonusSpinDateKey);
+  usePlayerStore((s) => s.seasonProgress);
+  usePlayerStore((s) => s.missions);
+  usePlayerStore((s) => s.achievements);
   const recentTransactions = usePlayerStore((s) => s.recentTransactions);
 
   const claimDailyBonus = usePlayerStore((s) => s.claimDailyBonus);
   const claimFreeReload = usePlayerStore((s) => s.claimFreeReload);
   const claimRewardedAd = usePlayerStore((s) => s.claimRewardedAd);
   const claimEmergencyBailout = usePlayerStore((s) => s.claimEmergencyBailout);
+  const hasClaimableWheelSpin = usePlayerStore((s) => s.hasClaimableWheelSpin);
+  const getUnclaimedProgressionCount = usePlayerStore((s) => s.getUnclaimedProgressionCount);
 
   const [now, setNow] = useState(() => Date.now());
   const [adLoading, setAdLoading] = useState(false);
@@ -89,6 +98,7 @@ export function RewardsScreen({ onBack, testID }: RewardsScreenProps) {
 
   const bankroll = profile?.chipBalance ?? 0;
   const level = profile?.level ?? 0;
+  const membershipActive = Boolean(profile?.membershipActive);
   const adAvailable = adsService.isAvailable();
 
   const dailyStatus = useMemo(
@@ -105,6 +115,9 @@ export function RewardsScreen({ onBack, testID }: RewardsScreenProps) {
     () => getRewardedAdStatus(rewardedAdsCount, rewardedAdsDateKey, level, now),
     [rewardedAdsCount, rewardedAdsDateKey, level, now],
   );
+
+  const wheelSpinAvailable = hasClaimableWheelSpin(now);
+  const unclaimedProgressionCount = getUnclaimedProgressionCount();
 
   const showEmergencyBailout = bankroll < LOW_BALANCE_THRESHOLD && !freeReloadStatus.canClaim;
   const bailoutTopUpAmount = Math.max(0, EMERGENCY_BAILOUT_FLOOR - bankroll);
@@ -143,7 +156,11 @@ export function RewardsScreen({ onBack, testID }: RewardsScreenProps) {
       const result = await claimRewardedAd(Date.now());
       setNow(Date.now());
       if (result.claimed) {
-        showToast(`Earned +${formatChips(result.amount)} chips`);
+        showToast(
+          membershipActive
+            ? `Claimed +${formatChips(result.amount)} chips (Suited Plus)`
+            : `Earned +${formatChips(result.amount)} chips`,
+        );
       } else if (result.reason === 'unavailable') {
         setAdNotice(OFFLINE_AD_NOTICE);
       } else if (result.reason === 'dismissed') {
@@ -154,7 +171,7 @@ export function RewardsScreen({ onBack, testID }: RewardsScreenProps) {
     } finally {
       setAdLoading(false);
     }
-  }, [adLoading, adStatus.canClaim, claimRewardedAd, showToast]);
+  }, [adLoading, adStatus.canClaim, claimRewardedAd, membershipActive, showToast]);
 
   const handleClaimBailout = useCallback(() => {
     const result = claimEmergencyBailout(0, adAvailable, Date.now());
@@ -428,7 +445,7 @@ export function RewardsScreen({ onBack, testID }: RewardsScreenProps) {
             </View>
           </View>
 
-          {adNotice || !adAvailable ? (
+          {adNotice || (!adAvailable && !membershipActive) ? (
             <View
               testID="rewards-ad-fallback-notice"
               style={[
@@ -448,7 +465,11 @@ export function RewardsScreen({ onBack, testID }: RewardsScreenProps) {
           <PressableScale
             testID="rewards-watch-ad-btn"
             accessibilityRole="button"
-            accessibilityLabel={`Watch Ad for ${adStatus.rewardAmount} chips`}
+            accessibilityLabel={
+              membershipActive
+                ? `Instant Claim ${adStatus.rewardAmount} chips with Suited Plus`
+                : `Watch Ad for ${adStatus.rewardAmount} chips`
+            }
             disabled={adLoading || !adStatus.canClaim}
             reducedMotion={reducedMotion}
             onPress={() => {
@@ -457,8 +478,14 @@ export function RewardsScreen({ onBack, testID }: RewardsScreenProps) {
             style={[
               styles.secondaryButton,
               {
-                backgroundColor: theme.bgElevated,
-                borderColor: adStatus.canClaim ? theme.borderSubtle : theme.bgElevated,
+                backgroundColor:
+                  membershipActive && adStatus.canClaim ? theme.accentPrimary : theme.bgElevated,
+                borderColor:
+                  membershipActive && adStatus.canClaim
+                    ? theme.accentPrimary
+                    : adStatus.canClaim
+                      ? theme.borderSubtle
+                      : theme.bgElevated,
               },
             ]}
           >
@@ -466,18 +493,87 @@ export function RewardsScreen({ onBack, testID }: RewardsScreenProps) {
               style={[
                 styles.secondaryButtonText,
                 {
-                  color: adStatus.canClaim ? theme.textPrimary : theme.textSecondary,
+                  color:
+                    membershipActive && adStatus.canClaim
+                      ? theme.bgPrimary
+                      : adStatus.canClaim
+                        ? theme.textPrimary
+                        : theme.textSecondary,
                 },
               ]}
             >
               {adLoading
-                ? 'Checking ad availability...'
+                ? membershipActive
+                  ? 'Claiming...'
+                  : 'Checking ad availability...'
                 : !adStatus.canClaim
                   ? 'Daily limit reached'
-                  : `Watch Ad (+${formatChips(adStatus.rewardAmount)})`}
+                  : membershipActive
+                    ? 'Instant Claim (Suited Plus)'
+                    : `Watch Ad (+${formatChips(adStatus.rewardAmount)})`}
             </Text>
           </PressableScale>
         </View>
+
+        {/* Daily Wheel Shortcut */}
+        {wheelSpinAvailable ? (
+          <PressableScale
+            testID="rewards-wheel-shortcut"
+            accessibilityRole="button"
+            accessibilityLabel="Open Daily Wheel to spin free wheel"
+            reducedMotion={reducedMotion}
+            onPress={() => navigate('wheel')}
+            style={[
+              styles.shortcutCard,
+              {
+                backgroundColor: theme.bgSurface,
+                borderColor: theme.accentPrimary,
+              },
+            ]}
+          >
+            <View style={styles.shortcutTextGroup}>
+              <Text style={[styles.shortcutTitle, { color: theme.textPrimary }]}>Daily Wheel</Text>
+              <Text style={[styles.shortcutSubtitle, { color: theme.textSecondary }]}>
+                Your daily free spin is ready
+              </Text>
+            </View>
+            <Text style={[styles.shortcutCta, { color: theme.accentPrimary }]}>
+              Spin Free Wheel {'\u2192'}
+            </Text>
+          </PressableScale>
+        ) : null}
+
+        {/* Journey Progression Shortcut */}
+        {unclaimedProgressionCount > 0 ? (
+          <PressableScale
+            testID="rewards-journey-shortcut"
+            accessibilityRole="button"
+            accessibilityLabel={`Open Journey to claim ${unclaimedProgressionCount} Season and Mission rewards`}
+            reducedMotion={reducedMotion}
+            onPress={() => navigate('journey')}
+            style={[
+              styles.shortcutCard,
+              {
+                backgroundColor: theme.bgSurface,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
+          >
+            <View style={styles.shortcutTextGroup}>
+              <Text style={[styles.shortcutTitle, { color: theme.textPrimary }]}>Journey</Text>
+              <Text style={[styles.shortcutSubtitle, { color: theme.textSecondary }]}>
+                {`${unclaimedProgressionCount} Season & Mission ${
+                  unclaimedProgressionCount === 1 ? 'reward' : 'rewards'
+                } ready \u2192`}
+              </Text>
+            </View>
+            <View style={[styles.shortcutBadge, { backgroundColor: theme.accentPrimary }]}>
+              <Text style={[styles.shortcutBadgeText, { color: theme.bgPrimary }]}>
+                {unclaimedProgressionCount}
+              </Text>
+            </View>
+          </PressableScale>
+        ) : null}
 
         {/* Emergency Bailout Card */}
         {showEmergencyBailout ? (
@@ -751,6 +847,49 @@ const styles = StyleSheet.create({
     fontSize: TYPOGRAPHY.body.fontSize,
     lineHeight: TYPOGRAPHY.body.lineHeight,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  shortcutCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+    borderRadius: RADII.cardRadius,
+    borderWidth: 1,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md + 2,
+  },
+  shortcutTextGroup: {
+    flex: 1,
+    gap: 2,
+  },
+  shortcutTitle: {
+    fontSize: TYPOGRAPHY.body.fontSize,
+    lineHeight: TYPOGRAPHY.body.lineHeight,
+    fontWeight: '700',
+  },
+  shortcutSubtitle: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    lineHeight: TYPOGRAPHY.caption.lineHeight,
+    fontVariant: ['tabular-nums'],
+  },
+  shortcutCta: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    lineHeight: TYPOGRAPHY.caption.lineHeight,
+    fontWeight: '700',
+  },
+  shortcutBadge: {
+    minWidth: 24,
+    height: 24,
+    paddingHorizontal: 7,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shortcutBadgeText: {
+    fontSize: 12,
+    lineHeight: 14,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   emptyText: {

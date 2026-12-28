@@ -10,6 +10,7 @@ import { RADII, SPACING, TYPOGRAPHY, useTheme } from '@theme/index';
 
 export interface HubGrid2x4Props {
   hasClaimableReward: boolean;
+  hasWheelSpin?: boolean;
   onSelectItem: (id: HubItemId) => void;
   testID?: string;
 }
@@ -153,7 +154,12 @@ function HubItemIcon({
   }
 }
 
-export function HubGrid2x4({ hasClaimableReward, onSelectItem, testID }: HubGrid2x4Props) {
+export function HubGrid2x4({
+  hasClaimableReward,
+  hasWheelSpin = false,
+  onSelectItem,
+  testID,
+}: HubGrid2x4Props) {
   const { theme } = useTheme();
   const systemReduceMotion = useUiStore((s) => s.systemReduceMotion);
   const reducedMotionMode = useSettingsStore((s) => s.reducedMotionMode);
@@ -163,17 +169,17 @@ export function HubGrid2x4({ hasClaimableReward, onSelectItem, testID }: HubGrid
   const secondRow = HUB_MENU_ITEMS.slice(4, 8);
 
   const renderTile = (item: HubMenuItem) => {
-    const showBadge = item.id === 'rewards' && hasClaimableReward;
-    const isPhase2 = !item.mvpActive;
-    const iconColor = isPhase2 ? theme.textSecondary : theme.textPrimary;
-    const accentColor = isPhase2 ? theme.textSecondary : theme.accentPrimary;
+    const showRewardsBadge = item.id === 'rewards' && hasClaimableReward;
+    const showWheelBadge = item.id === 'wheel' && hasWheelSpin;
+    const showBadge = showRewardsBadge || showWheelBadge;
+    const badgeLabel = showWheelBadge ? ', free spin ready' : showRewardsBadge ? ', reward available' : '';
 
     return (
       <PressableScale
         key={item.id}
         testID={`hub-tile-${item.id}`}
         accessibilityRole="button"
-        accessibilityLabel={`${item.labelEn}${showBadge ? ', reward available' : ''}${isPhase2 ? ', Phase 2 preview' : ''}`}
+        accessibilityLabel={`${item.labelEn}${badgeLabel}`}
         reducedMotion={reducedMotion}
         onPress={() => onSelectItem(item.id)}
         style={[
@@ -186,7 +192,7 @@ export function HubGrid2x4({ hasClaimableReward, onSelectItem, testID }: HubGrid
       >
         {showBadge ? (
           <View
-            testID="hub-rewards-badge"
+            testID={showWheelBadge ? 'hub-wheel-badge' : 'hub-rewards-badge'}
             style={[
               styles.badgeDot,
               {
@@ -197,22 +203,8 @@ export function HubGrid2x4({ hasClaimableReward, onSelectItem, testID }: HubGrid
           />
         ) : null}
 
-        {isPhase2 ? (
-          <View
-            style={[
-              styles.phase2Pill,
-              {
-                backgroundColor: theme.bgSurface,
-                borderColor: theme.borderSubtle,
-              },
-            ]}
-          >
-            <Text style={[styles.phase2Text, { color: theme.textSecondary }]}>Phase 2</Text>
-          </View>
-        ) : null}
-
         <View style={styles.iconWrap}>
-          <HubItemIcon id={item.id} color={iconColor} accentColor={accentColor} />
+          <HubItemIcon id={item.id} color={theme.textPrimary} accentColor={theme.accentPrimary} />
         </View>
 
         <Text
@@ -220,7 +212,7 @@ export function HubGrid2x4({ hasClaimableReward, onSelectItem, testID }: HubGrid
           style={[
             styles.label,
             {
-              color: isPhase2 ? theme.textSecondary : theme.textPrimary,
+              color: theme.textPrimary,
             },
           ]}
         >
@@ -280,20 +272,5 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: RADII.buttonRadius,
     borderWidth: 1.5,
-  },
-  phase2Pill: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: RADII.buttonRadius,
-    borderWidth: 1,
-  },
-  phase2Text: {
-    fontSize: 8,
-    lineHeight: 11,
-    fontWeight: '600',
-    letterSpacing: 0.1,
   },
 });

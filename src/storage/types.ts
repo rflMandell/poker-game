@@ -203,3 +203,52 @@ export interface RecordHandStatsDelta {
   /** True increments current streak, false resets it to 0, undefined leaves it unchanged. */
   wonHand?: boolean;
 }
+
+export interface CloudSyncMetadataPatch {
+  cloudProvider?: CloudProvider | null;
+  cloudPlayerId?: string | null;
+  syncCounter?: number;
+  incrementSyncCounter?: boolean;
+  lastSyncedAt?: number | null;
+}
+
+export interface SeasonProgressRecord {
+  seasonId: string;
+  seasonXp: number;
+  currentTier: number;
+  claimedFreeTiers: number[];
+  claimedMemberTiers: number[];
+  startsAt: number;
+  endsAt: number;
+  updatedAt: number;
+}
+
+export interface MissionRecord {
+  missionId: string;
+  templateCode: string;
+  cadence: 'daily' | 'weekly';
+  titleEn: string;
+  descriptionEn: string;
+  targetValue: number;
+  currentValue: number;
+  rewardChips: number;
+  rewardSeasonXp: number;
+  status: 'active' | 'completed' | 'claimed' | 'expired';
+  expiresAt: number;
+  completedAt: number | null;
+  claimedAt: number | null;
+  updatedAt: number;
+}
+
+export interface AchievementRecord {
+  achievementCode: string;
+  titleEn: string;
+  descriptionEn: string;
+  targetValue: number;
+  currentValue: number;
+  rewardChips: number;
+  rewardCosmeticId: string | null;
+  unlockedAt: number | null;
+  claimedAt: number | null;
+  updatedAt: number;
+}

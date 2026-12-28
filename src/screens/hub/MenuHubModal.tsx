@@ -2,7 +2,6 @@ import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '@components/common';
 import { HubGrid2x4 } from '@components/hub';
-import { getDailyBonusStatus, getFreeReloadStatus } from '@economy/walletRules';
 import type { HubItemId } from '@economy/types';
 import { usePlayerStore } from '@stores/usePlayerStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -19,7 +18,6 @@ export function MenuHubModal({ visible: visibleProp, onClose, testID }: MenuHubM
   const { theme } = useTheme();
   const modal = useUiStore((s) => s.modal);
   const navigate = useUiStore((s) => s.navigate);
-  const openPhase2Preview = useUiStore((s) => s.openPhase2Preview);
   const closeModal = useUiStore((s) => s.closeModal);
   const systemReduceMotion = useUiStore((s) => s.systemReduceMotion);
   const reducedMotionMode = useSettingsStore((s) => s.reducedMotionMode);
@@ -28,18 +26,34 @@ export function MenuHubModal({ visible: visibleProp, onClose, testID }: MenuHubM
   const lastDailyBonusAt = usePlayerStore((s) => s.lastDailyBonusAt);
   const dailyBonusStreak = usePlayerStore((s) => s.dailyBonusStreak);
   const lastFreeRefillAt = usePlayerStore((s) => s.lastFreeRefillAt);
+  const lastWheelSpinAt = usePlayerStore((s) => s.lastWheelSpinAt);
+  const wheelBonusSpinsUsed = usePlayerStore((s) => s.wheelBonusSpinsUsed);
+  const wheelBonusSpinDateKey = usePlayerStore((s) => s.wheelBonusSpinDateKey);
+  const seasonProgress = usePlayerStore((s) => s.seasonProgress);
+  const missions = usePlayerStore((s) => s.missions);
+  const achievements = usePlayerStore((s) => s.achievements);
+  const checkClaimableReward = usePlayerStore((s) => s.hasClaimableReward);
+  const checkClaimableWheelSpin = usePlayerStore((s) => s.hasClaimableWheelSpin);
 
   const visible = visibleProp ?? modal === 'menuHub';
 
   const hasClaimableReward = useMemo(() => {
-    const now = Date.now();
-    const daily = getDailyBonusStatus(lastDailyBonusAt, dailyBonusStreak, now);
-    if (daily.canClaim) {
-      return true;
-    }
-    const freeReload = getFreeReloadStatus(lastFreeRefillAt, now);
-    return freeReload.canClaim;
-  }, [lastDailyBonusAt, dailyBonusStreak, lastFreeRefillAt, visible]);
+    return checkClaimableReward(Date.now());
+  }, [
+    checkClaimableReward,
+    lastDailyBonusAt,
+    dailyBonusStreak,
+    lastFreeRefillAt,
+    lastWheelSpinAt,
+    seasonProgress,
+    missions,
+    achievements,
+    visible,
+  ]);
+
+  const hasWheelSpin = useMemo(() => {
+    return checkClaimableWheelSpin(Date.now());
+  }, [checkClaimableWheelSpin, lastWheelSpinAt, wheelBonusSpinsUsed, wheelBonusSpinDateKey, visible]);
 
   const handleClose = useCallback(() => {
     if (onClose) {
@@ -55,22 +69,30 @@ export function MenuHubModal({ visible: visibleProp, onClose, testID }: MenuHubM
         case 'rewards':
           navigate('rewards');
           return;
+        case 'wheel':
+          navigate('wheel');
+          return;
+        case 'faces':
+          navigate('faces');
+          return;
+        case 'backs':
+          navigate('backs');
+          return;
         case 'themes':
           navigate('themes');
+          return;
+        case 'chips':
+          navigate('chips');
+          return;
+        case 'membership':
+          navigate('membership');
           return;
         case 'settings':
           navigate('settings');
           return;
-        case 'wheel':
-        case 'faces':
-        case 'backs':
-        case 'chips':
-        case 'membership':
-          openPhase2Preview(id);
-          return;
       }
     },
-    [navigate, openPhase2Preview],
+    [navigate],
   );
 
   return (
@@ -85,6 +107,7 @@ export function MenuHubModal({ visible: visibleProp, onClose, testID }: MenuHubM
       <View style={styles.content}>
         <HubGrid2x4
           hasClaimableReward={hasClaimableReward}
+          hasWheelSpin={hasWheelSpin}
           onSelectItem={handleSelectItem}
           testID="menu-hub-grid"
         />

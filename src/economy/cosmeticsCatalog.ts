@@ -1,9 +1,15 @@
 /**
  * Hub menu grid (strictly 2×4, zero Shop and zero Reels), cosmetic catalogs,
- * and transparent Daily Wheel segment odds.
+ * unified unlock rules, and transparent Daily Wheel segment odds.
  */
 
 import type { CosmeticItem, HubMenuItem, ThemeCosmeticItem, WheelSegment } from './types';
+
+export interface CosmeticUnlockContext {
+  readonly level: number;
+  readonly membershipActive?: boolean;
+  readonly unlockedIds?: ReadonlySet<string> | readonly string[];
+}
 
 export const HUB_MENU_ITEMS: readonly HubMenuItem[] = [
   {
@@ -16,19 +22,19 @@ export const HUB_MENU_ITEMS: readonly HubMenuItem[] = [
     id: 'wheel',
     labelEn: 'Wheel',
     subtitleEn: 'Daily spin with open odds',
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'faces',
     labelEn: 'Faces',
     subtitleEn: 'Minimal card face styles',
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'backs',
     labelEn: 'Backs',
     subtitleEn: 'Card back patterns',
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'themes',
@@ -40,13 +46,13 @@ export const HUB_MENU_ITEMS: readonly HubMenuItem[] = [
     id: 'chips',
     labelEn: 'Chips',
     subtitleEn: 'Play money chip designs',
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'membership',
     labelEn: 'Membership',
     subtitleEn: 'Ad-free rewards & extras',
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'settings',
@@ -124,7 +130,7 @@ export const THEME_CATALOG: readonly ThemeCosmeticItem[] = [
     subtitleEn: 'Soft Violet',
     unlockSource: 'membership',
     previewHintEn: 'Dusk plum tones with lavender accents.',
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'ember',
@@ -133,7 +139,7 @@ export const THEME_CATALOG: readonly ThemeCosmeticItem[] = [
     subtitleEn: 'Warm Terracotta',
     unlockSource: 'membership',
     previewHintEn: 'Charcoal warmth with muted terracotta highlights.',
-    mvpActive: false,
+    mvpActive: true,
   },
 ];
 
@@ -145,7 +151,7 @@ export const FACE_CATALOG: readonly CosmeticItem[] = [
     subtitleEn: 'Clean standard index',
     unlockSource: 'default',
     unlockLevel: 0,
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'bold_index',
@@ -154,7 +160,7 @@ export const FACE_CATALOG: readonly CosmeticItem[] = [
     subtitleEn: 'High-legibility corner pips',
     unlockSource: 'level',
     unlockLevel: 5,
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'dark_slate',
@@ -162,7 +168,7 @@ export const FACE_CATALOG: readonly CosmeticItem[] = [
     nameEn: 'Dark Slate',
     subtitleEn: 'Low-glare tinted card faces',
     unlockSource: 'membership',
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'monochrome',
@@ -170,7 +176,7 @@ export const FACE_CATALOG: readonly CosmeticItem[] = [
     nameEn: 'Monochrome',
     subtitleEn: 'High-contrast ink & paper',
     unlockSource: 'achievement',
-    mvpActive: false,
+    mvpActive: true,
   },
 ];
 
@@ -182,7 +188,7 @@ export const BACK_CATALOG: readonly CosmeticItem[] = [
     subtitleEn: 'Signature minimal linework',
     unlockSource: 'default',
     unlockLevel: 0,
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'geometric_grid',
@@ -191,7 +197,7 @@ export const BACK_CATALOG: readonly CosmeticItem[] = [
     subtitleEn: 'Precision diamond lattice',
     unlockSource: 'level',
     unlockLevel: 15,
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'royal_crown',
@@ -199,7 +205,7 @@ export const BACK_CATALOG: readonly CosmeticItem[] = [
     nameEn: 'Royal Crown',
     subtitleEn: 'Centered crest emblem',
     unlockSource: 'achievement',
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'dot_matrix',
@@ -208,7 +214,7 @@ export const BACK_CATALOG: readonly CosmeticItem[] = [
     subtitleEn: 'Subtle perforated texture',
     unlockSource: 'season',
     unlockLevel: 25,
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'horizon_gradient',
@@ -216,7 +222,7 @@ export const BACK_CATALOG: readonly CosmeticItem[] = [
     nameEn: 'Horizon Gradient',
     subtitleEn: 'Deep twilight gradient wash',
     unlockSource: 'membership',
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'carbon_fiber',
@@ -224,7 +230,7 @@ export const BACK_CATALOG: readonly CosmeticItem[] = [
     nameEn: 'Carbon Fiber',
     subtitleEn: 'Matte woven finish',
     unlockSource: 'wheel',
-    mvpActive: false,
+    mvpActive: true,
   },
 ];
 
@@ -236,7 +242,7 @@ export const CHIP_CATALOG: readonly CosmeticItem[] = [
     subtitleEn: 'Crisp matte denomination discs',
     unlockSource: 'default',
     unlockLevel: 0,
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'ceramic_ring',
@@ -245,7 +251,7 @@ export const CHIP_CATALOG: readonly CosmeticItem[] = [
     subtitleEn: 'Classic striped edge inlay',
     unlockSource: 'level',
     unlockLevel: 20,
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'obsidian_matte',
@@ -254,7 +260,7 @@ export const CHIP_CATALOG: readonly CosmeticItem[] = [
     subtitleEn: 'Dark slate tournament stack',
     unlockSource: 'level',
     unlockLevel: 40,
-    mvpActive: false,
+    mvpActive: true,
   },
   {
     id: 'royal_crown',
@@ -262,7 +268,7 @@ export const CHIP_CATALOG: readonly CosmeticItem[] = [
     nameEn: 'Royal Crown',
     subtitleEn: 'Gilded champion rim',
     unlockSource: 'achievement',
-    mvpActive: false,
+    mvpActive: true,
   },
 ];
 
@@ -287,14 +293,47 @@ export const WHEEL_SEGMENTS: readonly WheelSegment[] = [
   },
 ];
 
-export function isThemeUnlocked(theme: ThemeCosmeticItem, level: number): boolean {
-  if (theme.unlockSource === 'default') {
+function hasUnlockedId(
+  unlockedIds: ReadonlySet<string> | readonly string[] | undefined,
+  cosmeticId: string,
+): boolean {
+  if (!unlockedIds) {
+    return false;
+  }
+  if (Array.isArray(unlockedIds)) {
+    return unlockedIds.includes(cosmeticId);
+  }
+  return (unlockedIds as ReadonlySet<string>).has(cosmeticId);
+}
+
+/**
+ * Unified unlock evaluator across themes, card faces, card backs, and chips.
+ */
+export function isCosmeticItemUnlocked(
+  item: CosmeticItem,
+  context: CosmeticUnlockContext,
+): boolean {
+  if (item.unlockSource === 'default') {
     return true;
   }
-  if (theme.unlockSource === 'level' && theme.unlockLevel !== undefined) {
-    return level >= theme.unlockLevel;
+  if (hasUnlockedId(context.unlockedIds, item.id)) {
+    return true;
+  }
+  if (item.unlockSource === 'level' || item.unlockSource === 'season') {
+    return item.unlockLevel !== undefined && context.level >= item.unlockLevel;
+  }
+  if (item.unlockSource === 'membership') {
+    return Boolean(context.membershipActive);
   }
   return false;
+}
+
+export function isThemeUnlocked(
+  theme: ThemeCosmeticItem,
+  level: number,
+  membershipActive = false,
+): boolean {
+  return isCosmeticItemUnlocked(theme, { level, membershipActive });
 }
 
 export function getWheelExpectedValue(segments: readonly WheelSegment[] = WHEEL_SEGMENTS): number {

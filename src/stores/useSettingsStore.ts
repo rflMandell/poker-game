@@ -18,6 +18,8 @@ export interface SettingsValues {
   defaultTableSize: MaxSeats;
   straddleEnabled: boolean;
   runItTwiceEnabled: boolean;
+  privacyDiagnosticsOptIn: boolean;
+  cloudSyncEnabled: boolean;
   activeThemeId: ThemeId;
   equippedFaceId: string;
   equippedBackId: string;
@@ -36,6 +38,8 @@ export interface SettingsStoreState extends SettingsValues {
   setDefaultTableSize: (size: MaxSeats) => void;
   setStraddleEnabled: (enabled: boolean) => void;
   setRunItTwiceEnabled: (enabled: boolean) => void;
+  setPrivacyDiagnosticsOptIn: (enabled: boolean) => void;
+  setCloudSyncEnabled: (enabled: boolean) => void;
   setActiveThemeId: (themeId: ThemeId) => void;
   setEquippedFaceId: (faceId: string) => void;
   setEquippedBackId: (backId: string) => void;
@@ -53,6 +57,8 @@ export const DEFAULT_SETTINGS: Readonly<SettingsValues> = {
   defaultTableSize: 6,
   straddleEnabled: false,
   runItTwiceEnabled: false,
+  privacyDiagnosticsOptIn: true,
+  cloudSyncEnabled: false,
   activeThemeId: DEFAULT_THEME_ID,
   equippedFaceId: 'classic_minimal',
   equippedBackId: 'diagonal_stripes',
@@ -152,6 +158,16 @@ export const useSettingsStore = create<SettingsStoreState>((set) => ({
     set({ runItTwiceEnabled: enabled });
   },
 
+  setPrivacyDiagnosticsOptIn: (enabled) => {
+    resolveKv().setBoolean(MMKV_KEYS.privacyDiagnosticsOptIn, enabled);
+    set({ privacyDiagnosticsOptIn: enabled });
+  },
+
+  setCloudSyncEnabled: (enabled) => {
+    resolveKv().setBoolean(MMKV_KEYS.cloudSyncEnabled, enabled);
+    set({ cloudSyncEnabled: enabled });
+  },
+
   setActiveThemeId: (themeId) => {
     resolveKv().setString(MMKV_KEYS.equippedTheme, themeId);
     set({ activeThemeId: themeId });
@@ -192,6 +208,11 @@ export function hydrateSettings(kv?: KeyValueStore): SettingsValues {
       activeKv.getBoolean(MMKV_KEYS.straddleEnabled) ?? DEFAULT_SETTINGS.straddleEnabled,
     runItTwiceEnabled:
       activeKv.getBoolean(MMKV_KEYS.runItTwiceEnabled) ?? DEFAULT_SETTINGS.runItTwiceEnabled,
+    privacyDiagnosticsOptIn:
+      activeKv.getBoolean(MMKV_KEYS.privacyDiagnosticsOptIn) ??
+      DEFAULT_SETTINGS.privacyDiagnosticsOptIn,
+    cloudSyncEnabled:
+      activeKv.getBoolean(MMKV_KEYS.cloudSyncEnabled) ?? DEFAULT_SETTINGS.cloudSyncEnabled,
     activeThemeId: parseThemeId(activeKv.getString(MMKV_KEYS.equippedTheme)),
     equippedFaceId: activeKv.getString(MMKV_KEYS.equippedFace) ?? DEFAULT_SETTINGS.equippedFaceId,
     equippedBackId: activeKv.getString(MMKV_KEYS.equippedBack) ?? DEFAULT_SETTINGS.equippedBackId,
